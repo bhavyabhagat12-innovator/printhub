@@ -1,0 +1,54 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>PrintHub – Shop queue</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css"></head><body><main class="wide">
+<h1>Print<i>Hub</i> shop queue</h1>
+<div class="card" id="login"><label for="pw">Shop password</label>
+<div class="row"><input type="password" id="pw" style="max-width:280px"><button id="in">Open queue</button></div>
+<div class="err" id="lerr"></div></div>
+<div id="app" class="hidden">
+<div class="row" style="margin-bottom:14px"><select id="printer" style="max-width:320px"><option value="">Default printer</option></select>
+<button class="ghost" id="show">Show printed</button><span class="meta" id="count"></span></div>
+<div id="list"></div></div>
+<script>
+const $=id=>document.getElementById(id);let key=sessionStorage.getItem('k')||'',showDone=false,jobs=[],busy=false;
+const api=(u,o={})=>fetch(u,{...o,headers:{'Content-Type':'application/json','x-owner-key':key}});
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+async function enter(){
+  const r=await api('/api/jobs');
+  if(!r.ok){$('lerr').textContent='Wrong password.';return}
+  sessionStorage.setItem('k',key);$('login').classList.add('hidden');$('app').classList.remove('hidden');
+  const ps=await(await api('/api/printers')).json();
+  ps.forEach(p=>$('printer').add(new Option(p.name,p.name)));
+  jobs=await r.json();render();setInterval(load,5000);
+}
+async function load(){if(busy)return;const r=await api('/api/jobs');if(r.ok){jobs=await r.json();render()}}
+function render(){
+  const list=jobs.filter(j=>showDone||j.status!=='done');
+  $('count').textContent=jobs.filter(j=>j.status==='queued').length+' waiting';
+  const old={};$('list').querySelectorAll('.job').forEach(n=>old[n.dataset.id]=[...n.querySelectorAll('input')].map(i=>i.checked));
+  $('list').innerHTML=list.length?'':'<div class="card meta">No jobs waiting. New uploads appear here automatically.</div>';
+  list.forEach(j=>{
+    const d=document.createElement('div');d.className='card job';d.dataset.id=j.id;
+    d.innerHTML=`<div><h3>${esc(j.name)} <span class="badge ${j.status}">${j.status}</span></h3>
+    <div class="meta">${esc(j.original)} · pages: ${esc(j.pages)} · copies: ${j.copies} · code ${j.id.toUpperCase()} · ${new Date(j.createdAt).toLocaleTimeString()}</div>
+    <div class="opts"><label><input type="checkbox" data-o="color"> Colour</label>
+    <label><input type="checkbox" data-o="duplex"> Back-to-back</label></div></div>
+    <div class="row"><button class="ghost" data-a="view">Preview</button>
+    <button class="pri" data-a="print">Print</button><button class="ghost" data-a="del">Delete</button></div>`;
+    const boxes=d.querySelectorAll('input');
+    if(old[j.id])boxes.forEach((b,i)=>b.checked=old[j.id][i]);
+    else if(j.status==='done'){boxes[0].checked=!!j.color;boxes[1].checked=!!j.duplex}
+    d.onclick=async e=>{const a=e.target.dataset.a;if(!a)return;
+      if(a==='view')window.open(`/api/jobs/${j.id}/file?key=${encodeURIComponent(key)}`);
+      if(a==='del'&&confirm('Delete this job?')){await api('/api/jobs/'+j.id,{method:'DELETE'});load()}
+      if(a==='print'){busy=true;e.target.disabled=true;e.target.textContent='Printing…';
+        const r=await api(`/api/jobs/${j.id}/print`,{method:'POST',body:JSON.stringify({
+          color:boxes[0].checked,duplex:boxes[1].checked,printerName:$('printer').value})});
+        busy=false;if(!r.ok)alert((await r.json()).error);load()}};
+    $('list').append(d)});
+}
+$('in').onclick=()=>{key=$('pw').value;enter()};$('pw').onkeydown=e=>e.key==='Enter'&&$('in').click();
+$('show').onclick=()=>{showDone=!showDone;$('show').textContent=showDone?'Hide printed':'Show printed';render()};
+if(key)enter();
+</script></main></body></html>

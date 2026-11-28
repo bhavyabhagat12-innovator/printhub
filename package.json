@@ -1,0 +1,16 @@
+{
+  "name": "printhub",
+  "version": "1.0.0",
+  "description": "Upload-and-print queue for campus print shops. Student upload page + shopkeeper dashboard.",
+  "main": "server.js",
+  "scripts": { "start": "node server.js", "qr": "node scripts/qr.js" },
+  "license": "MIT",
+  "dependencies": {
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "multer": "^1.4.5-lts.1",
+    "pdf-lib": "^1.17.1",
+    "pdf-to-printer": "^5.6.0",
+    "qrcode": "^1.5.3"
+  }
+}

@@ -1,0 +1,38 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>PrintHub – Send your print</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css"></head><body><main>
+<h1>Print<i>Hub</i></h1><p class="sub">Upload your file, tell us which pages. Collect it at the shop.</p>
+<div class="card" id="formCard"><div>
+<label for="name">Your name</label><input type="text" id="name" maxlength="60" autocomplete="name">
+<label for="file">File</label><input type="file" id="file" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.odt,.txt,.jpg,.jpeg,.png">
+<div class="hint">PDF, Word, PowerPoint, Excel, or image. Max 50 MB.</div>
+<label for="pages">Pages to print</label><input type="text" id="pages" placeholder="all" value="all">
+<div class="hint">Use <b>all</b>, <b>1-5</b>, or <b>1,3,7-9</b>.</div>
+<label for="copies">Copies</label><input type="number" id="copies" min="1" max="50" value="1">
+<div class="row" style="margin-top:20px"><button class="pri" id="go">Send to shop</button></div>
+<div class="err" id="err" role="alert"></div></div></div>
+<div class="card hidden" id="doneCard"><p>Your print code</p><div class="token" id="tok"></div>
+<p>Status: <span class="badge" id="st">queued</span></p>
+<p class="hint">Tell the shopkeeper your name or this code. This page updates when it's printed.</p>
+<button class="ghost" onclick="location.reload()">Send another file</button></div>
+<script>
+const $=id=>document.getElementById(id);
+$('go').onclick=async()=>{
+  $('err').textContent='';
+  const fd=new FormData();
+  fd.append('name',$('name').value);fd.append('pages',$('pages').value||'all');
+  fd.append('copies',$('copies').value);
+  if($('file').files[0])fd.append('file',$('file').files[0]);
+  $('go').disabled=true;$('go').textContent='Uploading…';
+  try{
+    const r=await fetch('/api/jobs',{method:'POST',body:fd});const d=await r.json();
+    if(!r.ok)throw new Error(d.error);
+    $('formCard').classList.add('hidden');$('doneCard').classList.remove('hidden');
+    $('tok').textContent=d.id.toUpperCase();
+    const poll=async()=>{const s=await(await fetch('/api/status/'+d.id)).json();
+      $('st').textContent=s.status==='done'?'printed – ready to collect':s.status;
+      $('st').className='badge '+s.status;if(s.status!=='done')setTimeout(poll,4000)};poll();
+  }catch(e){$('err').textContent=e.message;$('go').disabled=false;$('go').textContent='Send to shop'}
+};
+</script></main></body></html>
